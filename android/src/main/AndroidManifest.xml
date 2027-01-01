@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries>
+    <intent>
+      <action android:name="android.media.action.IMAGE_CAPTURE" />
+    </intent>
+  </queries>
+
+  <application>
+    <!-- configChanges: rotating the phone while a photo is being copied must not restart this screen. -->
+    <activity
+      android:name=".CaptureActivity"
+      android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+      android:exported="false"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+    <provider
+      android:name=".DraftFileProvider"
+      android:authorities="${applicationId}.draftrescue"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/draftrescue_paths" />
+    </provider>
+  </application>
+</manifest>

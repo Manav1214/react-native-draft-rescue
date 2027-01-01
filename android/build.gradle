@@ -1,0 +1,46 @@
+ext.DraftRescue = [
+  minSdkVersion: 24,
+  compileSdkVersion: 36
+]
+
+ext.getExtOrDefault = { prop ->
+  if (rootProject.ext.has(prop)) {
+    return rootProject.ext.get(prop)
+  }
+
+  return DraftRescue[prop]
+}
+
+
+apply plugin: "com.android.library"
+
+if (project.extensions.findByName("kotlin") == null) {
+  apply plugin: "kotlin-android"
+}
+
+
+apply plugin: "com.facebook.react"
+
+android {
+  namespace "com.draftrescue"
+
+  compileSdkVersion getExtOrDefault("compileSdkVersion")
+
+  defaultConfig {
+    minSdkVersion getExtOrDefault("minSdkVersion")
+  }
+
+  testOptions {
+    unitTests.all {
+      testLogging { events "passed", "failed", "skipped"; exceptionFormat = "full" }
+    }
+  }
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android"
+  implementation "androidx.activity:activity:1.10.1"
+  implementation "androidx.core:core:1.13.1"
+
+  testImplementation "junit:junit:4.13.2"
+}
