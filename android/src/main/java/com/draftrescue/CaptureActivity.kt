@@ -31,10 +31,15 @@ class CaptureActivity : ComponentActivity() {
   private lateinit var field: String
 
   private var launched = false
+  private var taken = false
+  private var storing = false
   private var picked: Uri? = null
 
-  private val camera = registerForActivityResult(TakePhoto()) { taken ->
-    if (taken) store("jpg") { } else cancel()
+  private val giveUp = Runnable { if (!storing && hasWindowFocus()) cancel() }
+
+  private val camera = registerForActivityResult(TakePhoto()) { success ->
+    taken = success
+    if (success) store("jpg") { } else cancel()
   }
 
   private val gallery = registerForActivityResult(PickVisualMedia()) { uri ->
@@ -54,12 +59,14 @@ class CaptureActivity : ComponentActivity() {
 
     if (savedInstanceState != null) {
       launched = savedInstanceState.getBoolean(LAUNCHED)
+      taken = savedInstanceState.getBoolean(TAKEN)
       @Suppress("DEPRECATION")
       picked = savedInstanceState.getParcelable(PICKED)
     }
     val uri = picked
     when {
       uri != null -> copyPicked(uri) // Stopped while copying: copy again.
+      taken -> store("jpg") { } // Rebuilt while storing: make sure it is done.
       launched -> Unit // The result is on its way.
       intent.getBooleanExtra(GALLERY, false) -> launch {
         gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
@@ -72,7 +79,23 @@ class CaptureActivity : ComponentActivity() {
   override fun onSaveInstanceState(outState: Bundle) {
     super.onSaveInstanceState(outState)
     outState.putBoolean(LAUNCHED, launched)
+    outState.putBoolean(TAKEN, taken)
     outState.putParcelable(PICKED, picked)
+  }
+
+  /**
+   * This screen is invisible, so it must never stay in front: the app would look frozen. That can
+   * happen when the camera app disappears without an answer.
+   */
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    window.decorView.removeCallbacks(giveUp)
+    if (hasFocus) window.decorView.postDelayed(giveUp, GIVE_UP_MS)
+  }
+
+  override fun onDestroy() {
+    window.decorView.removeCallbacks(giveUp)
+    super.onDestroy()
   }
 
   private fun openCamera() = launch {
@@ -110,13 +133,15 @@ class CaptureActivity : ComponentActivity() {
   }
 
   private fun store(extension: String, fill: (File) -> Unit) {
+    storing = true
     val file = captureFile()
-    val inbox = DraftStore.get(this).inbox
+    val drafts = DraftStore.get(this)
     worker.execute {
       val result = try {
         fill(file)
         if (!isImage(file)) throw IOException("No photo was received")
-        CaptureRequests.Result.Saved(inbox.add(draftId, requestId, field, file, extension))
+        drafts.addPhoto(draftId, requestId, field, file, extension)
+          ?.let { CaptureRequests.Result.Saved(it) } ?: CaptureRequests.Result.Cancelled
       } catch (e: Exception) { // Content providers of other apps can throw anything.
         file.delete()
         CaptureRequests.Result.Failed("photo-failed", e.message ?: "The photo could not be saved")
@@ -158,7 +183,10 @@ class CaptureActivity : ComponentActivity() {
     private const val FIELD = "field"
     private const val GALLERY = "gallery"
     private const val LAUNCHED = "launched"
+    private const val TAKEN = "taken"
     private const val PICKED = "picked"
+    private const val GIVE_UP_MS = 5_000L
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
 
     private val worker = Executors.newSingleThreadExecutor()
 
@@ -170,5 +198,11 @@ class CaptureActivity : ComponentActivity() {
         .putExtra(GALLERY, gallery)
 
     fun captureDir(context: Context) = File(context.cacheDir, "draftrescue")
+
+    /** Camera files that were never collected, for example after the app was swiped away. */
+    fun deleteLeftovers(context: Context) {
+      val old = System.currentTimeMillis() - DAY_MS
+      captureDir(context).listFiles().orEmpty().filter { it.lastModified() < old }.forEach { it.delete() }
+    }
   }
 }

@@ -39,7 +39,8 @@ class DraftStore(
         writeInt(FORMAT)
         writeInt(version)
         writeLong(time)
-        writeLong(time + keepForMs)
+        // Infinity in JS arrives as the largest Long.
+        writeLong(if (keepForMs > Long.MAX_VALUE - time) Long.MAX_VALUE else time + keepForMs)
         writeBlob(key.toByteArray())
         writeBlob(values.toByteArray())
       }
@@ -50,9 +51,18 @@ class DraftStore(
   /** Returns null, and deletes what is left, when the draft is too old or from another form version. */
   @Synchronized fun load(key: String, version: Int): Draft? {
     val id = idOf(key)
+    // Photos without a draft belong to a form that is gone.
+    if (!exists(id)) folder(id).deleteRecursively()
     val draft = read(id) ?: return null
     if (draft.version == version && !expired(draft)) return draft
     clear(key)
+    return null
+  }
+
+  /** Returns null, and deletes the photo, when the draft was cleared while the camera was open. */
+  @Synchronized fun addPhoto(id: String, requestId: String, field: String, source: File, extension: String): InboxPhoto? {
+    if (exists(id)) return inbox.add(id, requestId, field, source, extension)
+    source.delete()
     return null
   }
 
@@ -78,6 +88,8 @@ class DraftStore(
   private fun expired(draft: Draft) = now() >= draft.expiresAt
 
   private fun folder(id: String) = File(root, id)
+
+  private fun exists(id: String) = File(folder(id), FILE).isFile
 
   /** A draft that cannot be read counts as missing. It is not deleted: Keystore can fail for a moment. */
   private fun read(id: String): Draft? {

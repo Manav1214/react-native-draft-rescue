@@ -328,6 +328,65 @@ test('clearAll empties the disk and open forms', async () => {
   expect(form.draft.values.name).toBe('');
 });
 
+test('keeps a photo that the form moved into a list', async () => {
+  const app = startApp();
+  const form = await app.open();
+  mockCamera = async () => photo;
+  await app.act(async () => {
+    await form.draft.capturePhoto('idPhoto');
+    form.draft.setValues({ idPhoto: null, photos: [photo.uri] } as object);
+    await form.draft.flush();
+  });
+  expect(mockCalls).not.toContain(`delete ${photo.uri}`);
+});
+
+test('reports values that cannot be saved, and recovers', async () => {
+  const app = startApp();
+  const form = await app.open();
+  const loop: Record<string, unknown> = {};
+  loop.self = loop;
+  await app.act(async () => {
+    form.draft.setValues({ name: loop } as object);
+    jest.advanceTimersByTime(300);
+  });
+  expect(form.draft.error).toMatchObject({ name: 'DraftRescueError' });
+  await app.act(async () => {
+    form.draft.setValues({ name: 'Ravi' });
+    jest.advanceTimersByTime(300);
+  });
+  expect(form.draft.error).toBeNull();
+  expect(onDisk().name).toBe('Ravi');
+});
+
+test('a change from a closed screen reaches the screen that is open now', async () => {
+  const app = startApp();
+  const first = await app.open();
+  const late = first.draft;
+  await first.close();
+  await app.act(async () => jest.runAllTimers());
+  const second = await app.open();
+  await app.act(async () => late.setValues({ name: 'late' }));
+  expect(second.draft.values.name).toBe('late');
+});
+
+test('a change after the last screen closed is saved, and restored later', async () => {
+  const app = startApp();
+  const first = await app.open();
+  const late = first.draft;
+  await first.close();
+  await app.act(async () => jest.runAllTimers());
+  await app.act(async () => {
+    late.setValues({ name: 'late' });
+    await jest.runAllTimersAsync();
+  });
+  expect(onDisk().name).toBe('late');
+  const second = await app.open();
+  expect(second.draft).toMatchObject({
+    restored: true,
+    values: { name: 'late' },
+  });
+});
+
 test('works in memory on iOS, without photos', async () => {
   const app = startApp('ios');
   const form = await app.open();

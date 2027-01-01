@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { getSession } from './DraftSession';
+import { getActions, getSession } from './DraftSession';
 import type { Draft, DraftOptions } from './types';
 
 /**
@@ -17,15 +17,6 @@ export function useDraft<T extends object>(
     session.getState,
     session.getState
   );
-  return useMemo(
-    () => ({
-      ...state,
-      setValues: session.setValues,
-      capturePhoto: session.capturePhoto,
-      pickPhoto: session.pickPhoto,
-      flush: session.flush,
-      clear: session.clear,
-    }),
-    [session, state]
-  );
+  const actions = useMemo(() => getActions(session), [session]);
+  return useMemo(() => ({ ...state, ...actions }), [state, actions]);
 }

@@ -21,7 +21,7 @@ Run commands in the project folder.
 - `bugs.url`: `https://github.com/Manav1214/react-native-draft-rescue/issues`
 - `homepage`: `https://github.com/Manav1214/react-native-draft-rescue#readme`
 - `author`: your name. An email is optional and will be public.
-- `version`: already `0.1.0-beta.0`
+- `version`: already `0.1.0`
 
 Also put your name in `LICENSE`, and the real contact in `CODE_OF_CONDUCT.md`.
 
@@ -32,7 +32,7 @@ git init -b main
 git add .
 git update-index --chmod=+x example/android/gradlew
 git status          # check that nothing private is listed
-git commit -m "Initial beta"
+git commit -m "First release"
 git remote add origin https://github.com/Manav1214/react-native-draft-rescue.git
 git push -u origin main
 ```
@@ -57,31 +57,31 @@ Then open the **Actions** tab on GitHub and wait for the checks to turn green.
 corepack yarn tsc
 corepack yarn lint
 corepack yarn test
-npm publish --tag beta --dry-run
+npm publish --dry-run
 ```
 
 The list must contain `lib`, `src` and `android`, and no tests or example app.
 
-## 6. Publish the beta
+## 6. Publish
 
 ```sh
-npm publish --tag beta
+npm publish
 ```
 
-People install it with `npm install react-native-draft-rescue@beta`. A published version can never be changed or reused, so raise the version for every release.
+People install it with `npm install react-native-draft-rescue`. A published version can never be changed or reused, so raise the version for every release.
 
 ## 7. Tag the release
 
 ```sh
-git tag v0.1.0-beta.0
-git push origin v0.1.0-beta.0
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
-On GitHub: **Releases > Draft a new release**, pick the tag, write what changed, tick **pre-release** and publish.
+On GitHub: **Releases > Draft a new release**, pick the tag, write what changed and publish.
 
 ## Later releases
 
-1. Change `version` in `package.json`: fixes `0.1.1`, new features `0.2.0`, first stable `1.0.0`.
+1. Change `version` in `package.json`: fixes `0.1.1`, new features `0.2.0`.
 2. Commit, push and wait for green checks.
-3. `npm publish --tag beta` for betas, or `npm publish` for stable versions.
+3. `npm publish`. For a test version such as `0.2.0-beta.0`, use `npm publish --tag beta`.
 4. Tag and create the GitHub release.

@@ -8,7 +8,7 @@ This package brings both back.
 - **Camera and gallery photos** are stored even if your app was killed while the camera was open.
 - **No setup.** One hook, no provider, no changes to `MainActivity`.
 
-> **Beta, Android only.** On iOS the form works, but drafts are kept in memory only and photo calls fail with `unsupported`.
+> **Android only for now.** On iOS the form works, but drafts are kept in memory only and photo calls fail with `unsupported`.
 
 ## Requirements
 

@@ -8,6 +8,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.WritableArray
 import com.facebook.react.bridge.WritableMap
+import com.facebook.react.common.LifecycleState
 import com.facebook.react.module.annotations.ReactModule
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -20,6 +21,7 @@ class DraftRescueModule(private val context: ReactApplicationContext) :
 
   init {
     context.addLifecycleEventListener(this)
+    worker.execute { CaptureActivity.deleteLeftovers(context) }
   }
 
   override fun getName() = NAME
@@ -54,7 +56,10 @@ class DraftRescueModule(private val context: ReactApplicationContext) :
 
   override fun openPhoto(key: String, field: String, source: String, promise: Promise) {
     val activity = context.currentActivity
-      ?: return promise.reject("not-visible", "The app must be open on screen to take a photo")
+    // Android silently ignores screens started from the background, and the promise would never end.
+    if (activity == null || context.lifecycleState != LifecycleState.RESUMED) {
+      return promise.reject("not-visible", "The app must be open on screen to take a photo")
+    }
     val requestId = UUID.randomUUID().toString()
     val opened = CaptureRequests.open(requestId) { result ->
       when (result) {

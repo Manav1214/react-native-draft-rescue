@@ -62,6 +62,7 @@ export class DraftSession<T extends object> {
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
+    if (!sessions.has(this.key)) sessions.set(this.key, this);
     return () => {
       this.listeners.delete(listener);
       // React may subscribe again at once, for example in StrictMode.
@@ -245,13 +246,14 @@ export class DraftSession<T extends object> {
   /** Photos leave the inbox only after the draft that holds them is on disk. */
   private async save(photoIds: string[] = []) {
     this.dirty = false;
-    const current = Object.values(this.state.values);
-    const values = JSON.stringify(this.state.values);
     const generation = this.generation;
-    const unused = this.unusedPhotos.filter((uri) => !current.includes(uri));
+    const replaced = this.unusedPhotos;
     this.unusedPhotos = [];
     try {
       await this.call(async () => {
+        const values = JSON.stringify(this.state.values);
+        // The form may have moved a photo elsewhere, for example into a list.
+        const unused = replaced.filter((uri) => !values.includes(uri));
         const native = getNative();
         if (!native) return;
         await native.save(
@@ -266,7 +268,7 @@ export class DraftSession<T extends object> {
     } catch (error) {
       if (generation === this.generation) {
         this.dirty = true;
-        this.unusedPhotos.push(...unused);
+        this.unusedPhotos.push(...replaced);
       }
       throw error;
     }
@@ -288,7 +290,8 @@ export class DraftSession<T extends object> {
     this.listeners.forEach((listener) => listener());
   }
 
-  private release() {
+  /** Saves and forgets the session when nothing uses it any more. */
+  release() {
     if (this.listeners.size > 0 || this.busy > 0) return;
     this.flush()
       .catch(() => {})
@@ -307,12 +310,34 @@ export function getSession<T extends object>(
 ): DraftSession<T> {
   let session = sessions.get(checkKey(key));
   if (!session) {
-    session = new DraftSession(key, initial, options, () =>
-      sessions.delete(key)
-    );
-    sessions.set(key, session);
+    const created = new DraftSession(key, initial, options, () => {
+      if (sessions.get(key) === created) sessions.delete(key);
+    });
+    sessions.set(key, created);
+    session = created;
   }
   return session;
+}
+
+/**
+ * What a screen may call, even after it has closed. The call then goes to the session that is in
+ * use now, so two sessions never overwrite each other.
+ */
+export function getActions<T extends object>(session: DraftSession<T>) {
+  const live = (): DraftSession<T> => {
+    const current = sessions.get(session.key);
+    if (current) return current;
+    sessions.set(session.key, session);
+    setTimeout(() => session.release(), 0);
+    return session;
+  };
+  return {
+    setValues: (changes: Partial<DraftValues<T>>) => live().setValues(changes),
+    capturePhoto: (field: string) => live().capturePhoto(field),
+    pickPhoto: (field: string) => live().pickPhoto(field),
+    flush: () => live().flush(),
+    clear: () => live().clear(),
+  };
 }
 
 export function findSession(key: string): DraftSession<any> | undefined {

@@ -148,6 +148,30 @@ class DraftStoreTest {
     assertNotNull(store.load("kyc", 1))
   }
 
+  @Test fun neverExpiresWithAHugeLimit() {
+    for (limit in listOf(Long.MAX_VALUE, Long.MAX_VALUE - 5)) {
+      store.save("kyc", "{}", 1, limit)
+      assertNotNull(store.load("kyc", 1))
+    }
+  }
+
+  @Test fun throwsAwayAPhotoForAClearedDraft() {
+    store.save("kyc", "{}", 1, 100)
+    val source = temp.newFile().apply { writeText("image") }
+    assertNotNull(store.addPhoto(id, "r1", "idPhoto", source, "jpg"))
+    store.clear("kyc")
+    val late = temp.newFile().apply { writeText("image") }
+    assertNull(store.addPhoto(id, "r2", "idPhoto", late, "jpg"))
+    assertFalse(late.exists())
+    assertFalse(File(root, id).exists())
+  }
+
+  @Test fun deletesPhotosThatLostTheirDraft() {
+    addPhoto("r1")
+    assertNull(store.load("kyc", 1))
+    assertFalse(File(root, id).exists())
+  }
+
   @Test fun clearRemovesEverything() {
     store.save("kyc", "{}", 1, 100)
     store.save("survey", "{}", 1, 100)
